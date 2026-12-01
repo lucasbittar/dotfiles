@@ -84,7 +84,7 @@ brew install bat btop eza fd fzf git go gopls jq moreutils neovim python3 ripgre
 
 Core applications:
 ```bash
-brew install --cask google-chrome firefox docker-desktop slack spotify vlc karabiner-elements ghostty zoom microsoft-teams rectangle notion hammerspoon beekeeper-studio
+brew install --cask google-chrome firefox docker-desktop slack spotify vlc karabiner-elements ghostty zoom microsoft-teams rectangle notion hammerspoon beekeeper-studio chatgpt codex
 ```
 
 Fonts:
@@ -97,6 +97,15 @@ Notes:
   runs `eval "$(/opt/homebrew/bin/brew shellenv)"` (guarded) to put `brew`, `starship`,
   `eza` and `fzf` on PATH. Without that, the section 14 checks for the prompt, fzf
   keybindings and aliases all fail.
+- **Codex** is the coding agent at IndexRisk, replacing Cursor. Its cask links
+  `/opt/homebrew/bin/codex`, so `brew upgrade` keeps it current. It needs a one-time
+  interactive sign-in, which cannot be scripted:
+  ```bash
+  codex login
+  ```
+  That opens a browser to sign in with a ChatGPT account; `codex login --api-key` bills
+  through the API instead of a ChatGPT seat. Skills carry over for free — Codex reads
+  `~/.agents/skills/` directly (section 6).
 - Docker's cask is **`docker-desktop`**.
 - Docker Desktop and Karabiner-Elements each need an approval in
   System Settings → Privacy & Security on first launch.
@@ -187,7 +196,7 @@ Then install the latest LTS version of Node:
 nvm install --lts
 ```
 
-### Chrome DevTools MCP (Claude Code and Cursor)
+### Chrome DevTools MCP (Claude Code and Codex)
 
 Gives coding agents a Chrome to drive: load pages, take screenshots, read the console
 and network requests, run performance traces. It runs through `npx`, so set up Node
@@ -199,16 +208,17 @@ Claude Code (user scope, so every project gets it; config lands in `~/.claude.js
 claude mcp add chrome-devtools --scope user -- npx -y chrome-devtools-mcp@latest --headless
 ```
 
-Cursor (the `cursor-agent` CLI and the editor) does not read Claude Code's config. Its
-global servers live in `~/.cursor/mcp.json`; merge the entry in, keeping any others:
+Codex does not read Claude Code's config. Its own CLI takes the same shape, and global
+servers land in `~/.codex/config.toml` as a `[mcp_servers.<name>]` table:
 ```bash
-f=~/.cursor/mcp.json; mkdir -p ~/.cursor; [ -f "$f" ] || echo '{}' > "$f"
-jq '.mcpServers["chrome-devtools"] = {command: "npx", args: ["-y", "chrome-devtools-mcp@latest", "--headless"]}' "$f" > "$f.new" && mv "$f.new" "$f"
+codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest --headless
 ```
 
 The two configs are separate, so change both when changing the server's flags. Check
-with `claude mcp get chrome-devtools` (expect `✔ Connected`) and `cursor-agent mcp list`
-(expect `chrome-devtools: ready`). New tools only appear in sessions started afterwards.
+with `claude mcp get chrome-devtools` (expect `✔ Connected`) and `codex mcp list`
+(expect `chrome-devtools` with status `enabled`; the `Auth` column reads `Unsupported`,
+which is just a stdio server with no auth to do). New tools only appear in sessions
+started afterwards.
 
 ### Agent skills
 
@@ -514,7 +524,8 @@ After setup, verify each of these:
 - [ ] Rectangle is running (macOS window snapping; needs Accessibility permission)
 - [ ] Hammerspoon is running and `Ctrl+1`–`Ctrl+4` switch apps on the Mac the pointer
       is on (Ghostty, Chrome, Slack, Notion)
-- [ ] `claude mcp get chrome-devtools` and `cursor-agent mcp list` show the Chrome
+- [ ] `claude mcp get chrome-devtools` and `codex mcp list` show the Chrome
       DevTools MCP connected (section 6)
+- [ ] `codex login` has been run and `codex` starts without prompting to sign in
 - [ ] `npx skills list -g` lists `vercel-react-best-practices` under
       `~/.agents/skills` (section 6)
