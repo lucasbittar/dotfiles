@@ -106,6 +106,8 @@ Notes:
   plain keys are forwarded, so the Mac with the pointer handles them. Install it on
   every Mac that shares the keyboard. The old Karabiner rules are kept in
   `karabiner/backup/app-switch-rules.json`.
+- **Deskflow** replaces Universal Control for sharing the keyboard and mouse between
+  the Macs. It isn't a Homebrew cask, so see "Deskflow" at the end of this section.
 - **Beekeeper Studio** is the only SQL client.
   Connections live in `~/Library/Application Support/beekeeper-studio/app.db`, with
   passwords encrypted using the per-install key in that directory's `.key`. Its ER
@@ -126,6 +128,72 @@ Notes:
 ```bash
 brew install --cask dropbox alfred appcleaner the-unarchiver
 ```
+
+### Deskflow: one keyboard and mouse for both Macs (macOS)
+
+[Deskflow](https://github.com/deskflow/deskflow) (open-source Synergy) replaces Universal
+Control. Universal Control has no shortcut to switch Macs: the pointer has to be pushed
+across the screen edge. With Deskflow, `` Ctrl+` `` toggles the keyboard and pointer
+between the Macs without touching the mouse, and crossing the edge still works.
+
+| Mac | Role | Deskflow name | Why |
+| --- | --- | --- | --- |
+| iMac (Intel, `Lucass-iMac.local`) | **server** | `imac` | the K780 keyboard and Magic Mouse are paired with it over Bluetooth |
+| MacBook (Apple Silicon) | **client** | `macbook` | its screen sits **below** the iMac's |
+
+The screen layout and hotkey live in `deskflow/server.conf`, which only the server reads.
+The iMac was set up on 2026-12-07. To work out which Mac you're on, run
+`scutil --get ComputerName` and `uname -m`.
+
+**1. Install** (both Macs). There's no Homebrew cask. Download the DMG for this Mac's
+architecture, verify it, and copy the app:
+```bash
+d=$(mktemp -d) && cd "$d"
+gh release download --repo deskflow/deskflow -p "deskflow-*-macos-$(uname -m).dmg" -p sums.txt
+grep macos sums.txt; shasum -a 256 deskflow-*.dmg      # the two hashes must match
+yes | hdiutil attach -nobrowse -readonly -mountpoint "$d/mnt" deskflow-*.dmg >/dev/null
+spctl -a -vv -t exec "$d/mnt/Deskflow.app"             # expect: accepted, Notarized Developer ID
+ditto "$d/mnt/Deskflow.app" /Applications/Deskflow.app && hdiutil detach "$d/mnt"
+```
+The DMG shows a licence agreement first. Without `yes |`, `hdiutil attach` fails with
+"attach canceled".
+
+**2. Seed the settings.** Deskflow reads `~/Library/Deskflow/Deskflow.conf`. The file
+differs per machine, so write it instead of symlinking it, before the first launch:
+```bash
+# iMac (server)
+mkdir -p ~/Library/Deskflow && printf '[core]\ncomputerName=imac\ncoreMode=2\n\n[server]\nexternalConfig=true\nexternalConfigFile=%s\n' "$HOME/.dotfiles/deskflow/server.conf" > ~/Library/Deskflow/Deskflow.conf
+
+# MacBook (client)
+mkdir -p ~/Library/Deskflow && printf '[core]\ncomputerName=macbook\ncoreMode=1\n\n[client]\nremoteHost=Lucass-iMac.local\n' > ~/Library/Deskflow/Deskflow.conf
+```
+`coreMode` is 1 for client and 2 for server. `computerName` must match a screen name in
+`server.conf`. Then `open -a Deskflow`.
+
+**3. Steps only the user can do** (tell them; Claude can't click these):
+- Grant Deskflow **Accessibility** on each Mac (System Settings → Privacy & Security →
+  Accessibility). Without it Deskflow can't capture or inject input.
+- Turn off **Universal Control** on each Mac (System Settings → Displays → Advanced →
+  "Allow your pointer and keyboard to move between any nearby Mac or iPad"), so it
+  doesn't compete with Deskflow at the screen edge. (Already done on the iMac.)
+- Start the server in the iMac's Deskflow window, and connect from the MacBook's.
+- On the first connection, accept the MacBook's TLS fingerprint on the iMac.
+
+**4. Verify:** `` Ctrl+` `` moves the pointer and keyboard to the MacBook and back, and
+pushing the pointer past the bottom edge of the iMac's screen does the same.
+Claude Code's sandbox hides other processes (`ps`, `pgrep` and `lsof` show nothing for
+Deskflow), so ask the user what's on screen instead of checking for the process.
+
+Notes:
+- While the pointer is on the MacBook, Deskflow captures every key on the iMac (with an
+  input hook that runs before Hammerspoon's) and forwards it to the MacBook. So
+  `Ctrl+1`–`Ctrl+4` are handled by the MacBook's Hammerspoon, and a double-tap of a
+  modifier (e.g. Ctrl, Ctrl) can't be the switch key: the iMac's Hammerspoon never
+  sees the taps while the MacBook is active. Deskflow's own hotkeys need a real combo,
+  which it matches even while the pointer is on the client.
+- `` Ctrl+` `` never reaches apps on either Mac while Deskflow is running (e.g. VS Code's
+  terminal toggle). To change the shortcut or the layout, edit `deskflow/server.conf`
+  and restart the server from the iMac's Deskflow window.
 
 ---
 
@@ -514,6 +582,8 @@ After setup, verify each of these:
 - [ ] Rectangle is running (macOS window snapping; needs Accessibility permission)
 - [ ] Hammerspoon is running and `Ctrl+1`–`Ctrl+4` switch apps on the Mac the pointer
       is on (Ghostty, Chrome, Slack, Notion)
+- [ ] Deskflow is connected (iMac server, MacBook client) and `` Ctrl+` `` moves the
+      pointer and keyboard between the Macs (section 3, "Deskflow")
 - [ ] `claude mcp get chrome-devtools` and `cursor-agent mcp list` show the Chrome
       DevTools MCP connected (section 6)
 - [ ] `npx skills list -g` lists `vercel-react-best-practices` under
