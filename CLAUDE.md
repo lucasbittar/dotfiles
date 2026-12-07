@@ -162,13 +162,20 @@ The DMG shows a licence agreement first. Without `yes |`, `hdiutil attach` fails
 differs per machine, so write it instead of symlinking it, before the first launch:
 ```bash
 # iMac (server)
-mkdir -p ~/Library/Deskflow && printf '[core]\ncomputerName=imac\ncoreMode=2\n\n[server]\nexternalConfig=true\nexternalConfigFile=%s\n' "$HOME/.dotfiles/deskflow/server.conf" > ~/Library/Deskflow/Deskflow.conf
+mkdir -p ~/Library/Deskflow && printf '[core]\ncomputerName=imac\ncoreMode=2\n\n[server]\nexternalConfig=true\nexternalConfigFile=%s\n\n[computer_imac]\nname=imac\n\n[computer_macbook]\nname=macbook\n' "$HOME/.dotfiles/deskflow/server.conf" > ~/Library/Deskflow/Deskflow.conf
 
 # MacBook (client)
 mkdir -p ~/Library/Deskflow && printf '[core]\ncomputerName=macbook\ncoreMode=1\n\n[client]\nremoteHost=Lucass-iMac.local\n' > ~/Library/Deskflow/Deskflow.conf
 ```
 `coreMode` is 1 for client and 2 for server. `computerName` must match a screen name in
 `server.conf`. Then `open -a Deskflow`.
+
+Since Deskflow 1.27 the server reads its list of screens from the `[computer_<name>]`
+groups in `Deskflow.conf`, not from a `section: screens` in `server.conf`. That
+section is ignored with a warning, and `links` that name an unlisted screen make the
+server exit with `unknown computer name "imac"` (error code 4). If you add a screen to
+`server.conf`, add its group to the iMac's `Deskflow.conf` too. Deskflow's own
+configuration dialog deletes groups it doesn't know, so don't edit screens there.
 
 **3. Steps only the user can do** (tell them; Claude can't click these):
 - Grant Deskflow **Accessibility** on each Mac (System Settings → Privacy & Security →
